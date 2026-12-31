@@ -1,13 +1,69 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { contact, person } from '../content'
 import { Arrow, external, Lines, Reveal } from './ui'
 
+type FormStatus = { kind: 'idle' | 'sending' | 'success' | 'error'; message: string }
+
 export default function Contact() {
   const [copied, setCopied] = useState(false)
+  const [status, setStatus] = useState<FormStatus>({ kind: 'idle', message: '' })
   const mailto = `mailto:${person.email}`
+  const endpoint = contact.formEndpoint || (person.email ? `https://formsubmit.co/ajax/${person.email}` : '')
+
   const copy = async () => {
     try { await navigator.clipboard.writeText(person.email || person.emailPlaceholder); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch { /* the address is on screen */ }
   }
+
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!endpoint) {
+      setStatus({ kind: 'error', message: 'No email endpoint is configured yet.' })
+      return
+    }
+    const form = e.currentTarget
+    const data = new FormData(form)
+    if (String(data.get('_honey') || '').trim()) return
+
+    const name = String(data.get('name') || '').trim()
+    const email = String(data.get('email') || '').trim()
+    const message = String(data.get('message') || '').trim()
+    if (!name || !email || !message) {
+      setStatus({ kind: 'error', message: 'Please fill out your name, email, and message.' })
+      return
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setStatus({ kind: 'error', message: 'Please enter a valid email address.' })
+      return
+    }
+
+    setStatus({ kind: 'sending', message: '' })
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          name,
+          email,
+          message,
+          _subject: `Portfolio inquiry from ${name}`,
+          _template: 'table',
+          _captcha: 'false',
+        }),
+      })
+      const body = await res.json().catch(() => null) as { success?: string | boolean; message?: string } | null
+      const ok = res.ok && (!body || body.success === undefined || body.success === true || body.success === 'true')
+      if (!ok) {
+        const msg = body?.message || 'Could not send your message. Please try again or email directly.'
+        setStatus({ kind: 'error', message: msg })
+        return
+      }
+      form.reset()
+      setStatus({ kind: 'success', message: 'Message sent! Thanks for reaching out — I will get back to you soon.' })
+    } catch {
+      setStatus({ kind: 'error', message: 'Network error while sending. Please try again or use the email button above.' })
+    }
+  }
+
   const [a, b, c] = contact.heading
   return (
     <section className="wrap contact" id="contact">
@@ -41,6 +97,39 @@ export default function Contact() {
           </div>
         </Reveal>
       </div>
+      <Reveal delay={100}>
+        <form className="contact-form" onSubmit={onSubmit} noValidate>
+          <div className="contact-form-head">
+            <small>Direct message</small>
+            <p>Send a message straight to my inbox without opening your mail app.</p>
+          </div>
+          <input type="text" name="_honey" className="sr" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+          <div className="contact-form-row">
+            <label>
+              <span>Name</span>
+              <input type="text" name="name" placeholder="Your name" autoComplete="name" required />
+            </label>
+            <label>
+              <span>Email</span>
+              <input type="email" name="email" placeholder="you@example.com" autoComplete="email" required />
+            </label>
+          </div>
+          <label>
+            <span>Message</span>
+            <textarea name="message" rows={4} placeholder="Tell me about your project, role, or idea…" required />
+          </label>
+          <div className="contact-form-foot">
+            <button type="submit" className="send" disabled={status.kind === 'sending'}>
+              {status.kind === 'sending' ? 'Sending…' : <>Send message <Arrow /></>}
+            </button>
+            {status.message && (
+              <p className={`form-status is-${status.kind}`} role="status" aria-live="polite">
+                {status.message}
+              </p>
+            )}
+          </div>
+        </form>
+      </Reveal>
       <footer className="mono"><span>© {new Date().getFullYear()} {person.fullName}. All rights reserved.</span><a href="#home">Back to top ↑</a></footer>
     </section>
   )

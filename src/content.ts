@@ -10,9 +10,8 @@ export const person = {
   location: 'India',
   focus: 'AI/ML · Full-Stack · Generative AI',
 
-  /* ADD YOUR EMAIL ADDRESS between the quotes, e.g. 'name@example.com'.
-     The contact card and both buttons pick it up automatically. */
-  email: '',
+  /* Contact email address used by the contact card and buttons. */
+  email: 'dubeyrishabh997@gmail.com',
   emailPlaceholder: '[ADD YOUR EMAIL ADDRESS]',
   github: 'https://github.com/Rishabh-Dubey56',
   linkedin: 'https://linkedin.com/in/rishabh-dubey-6b0a95321',
@@ -165,4 +164,6 @@ export const contact = {
   /* The middle line is set in the italic gradient. */
   heading: ["Let's", 'work', 'together.'],
   text: 'I enjoy transforming ideas into functional, scalable, and user-focused digital products.',
+  /* Optional Formspree/custom POST endpoint. Leave empty to use FormSubmit with person.email. */
+  formEndpoint: '',
 }
